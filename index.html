@@ -1,0 +1,922 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>ST_DistanceSphere — Relaciones Espaciales PostGIS</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Space+Mono:wght@400;700&family=DM+Sans:wght@300;400;500;600&display=swap" rel="stylesheet">
+<style>
+*{margin:0;padding:0;box-sizing:border-box;}
+
+:root{
+  --bg:#04090f;
+  --surface:#0a1220;
+  --surface2:#0f1c30;
+  --border:#1a2f4a;
+  --accent:#00d4ff;
+  --accent2:#00ff9d;
+  --accent3:#ff6b35;
+  --text:#e8f4f8;
+  --muted:#5a7a8a;
+  --school:#378ADD;
+  --lib:#3B6D11;
+  --lib-light:#63b51e;
+}
+
+html{scroll-behavior:smooth;}
+
+body{
+  font-family:'DM Sans',sans-serif;
+  background:var(--bg);
+  color:var(--text);
+  min-height:100vh;
+  overflow-x:hidden;
+}
+
+/* ── GRID NOISE BACKGROUND ── */
+body::before{
+  content:'';
+  position:fixed;
+  inset:0;
+  background-image:
+    linear-gradient(rgba(0,212,255,0.03) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(0,212,255,0.03) 1px, transparent 1px);
+  background-size:40px 40px;
+  pointer-events:none;
+  z-index:0;
+}
+
+.wrap{position:relative;z-index:1;max-width:1100px;margin:auto;padding:0 24px 80px;}
+
+/* ── HERO ── */
+.hero{
+  text-align:center;
+  padding:80px 0 60px;
+  position:relative;
+}
+.hero-tag{
+  display:inline-block;
+  font-family:'Space Mono',monospace;
+  font-size:11px;
+  letter-spacing:3px;
+  text-transform:uppercase;
+  color:var(--accent);
+  border:1px solid var(--accent);
+  padding:6px 16px;
+  border-radius:2px;
+  margin-bottom:28px;
+}
+.hero h1{
+  font-family:'Space Mono',monospace;
+  font-size:clamp(2rem,5vw,3.8rem);
+  font-weight:700;
+  line-height:1.1;
+  color:#fff;
+  letter-spacing:-1px;
+  margin-bottom:12px;
+}
+.hero h1 span{color:var(--accent);}
+.hero-sub{
+  font-size:1.05rem;
+  color:var(--muted);
+  font-weight:300;
+  max-width:520px;
+  margin:0 auto 0;
+  line-height:1.7;
+}
+
+/* ── SECTION ── */
+.section{margin-bottom:36px;}
+.section-label{
+  font-family:'Space Mono',monospace;
+  font-size:10px;
+  letter-spacing:4px;
+  text-transform:uppercase;
+  color:var(--accent);
+  margin-bottom:16px;
+  display:flex;
+  align-items:center;
+  gap:10px;
+}
+.section-label::after{content:'';flex:1;height:1px;background:var(--border);}
+
+/* ── CARD ── */
+.card{
+  background:var(--surface);
+  border:1px solid var(--border);
+  border-radius:16px;
+  padding:32px;
+  margin-bottom:28px;
+}
+.card-title{
+  font-family:'Space Mono',monospace;
+  font-size:1.1rem;
+  color:var(--accent);
+  margin-bottom:18px;
+  font-weight:700;
+}
+
+/* ── FUNCTION BOX ── */
+.fn-box{
+  background:var(--bg);
+  border:1px solid var(--accent);
+  border-radius:10px;
+  padding:20px 24px;
+  font-family:'Space Mono',monospace;
+  font-size:1rem;
+  color:var(--accent);
+  margin-bottom:24px;
+  overflow-x:auto;
+}
+
+.desc{line-height:1.9;color:#b0c8d4;font-size:0.97rem;}
+.desc strong{color:var(--accent2);}
+
+/* ── USE CASES GRID ── */
+.uses{
+  display:grid;
+  grid-template-columns:repeat(auto-fit,minmax(160px,1fr));
+  gap:12px;
+  margin-top:20px;
+}
+.use-item{
+  background:var(--surface2);
+  border:1px solid var(--border);
+  border-radius:10px;
+  padding:14px 16px;
+  font-size:0.85rem;
+  color:#8ab8c8;
+  display:flex;
+  align-items:center;
+  gap:10px;
+  transition:border-color 0.2s;
+}
+.use-item:hover{border-color:var(--accent);}
+.use-icon{
+  width:32px;height:32px;
+  border-radius:8px;
+  background:rgba(0,212,255,0.08);
+  display:flex;align-items:center;justify-content:center;
+  font-size:16px;flex-shrink:0;
+}
+
+/* ── FORMULA ── */
+.formula-box{
+  background:var(--bg);
+  border:1px solid var(--border);
+  border-radius:12px;
+  padding:24px;
+  margin-top:20px;
+  font-family:'Space Mono',monospace;
+  font-size:0.82rem;
+  line-height:2;
+  color:#7abfcf;
+  overflow-x:auto;
+}
+.formula-box .hl{color:var(--accent2);}
+.formula-box .dim{color:var(--muted);}
+
+/* ── INTERACTIVE MAP SECTION ── */
+.map-section{
+  background:var(--surface);
+  border:1px solid var(--border);
+  border-radius:16px;
+  overflow:hidden;
+  margin-bottom:28px;
+}
+.map-header{
+  padding:20px 28px 0;
+}
+.map-header h2{
+  font-family:'Space Mono',monospace;
+  font-size:1rem;
+  color:var(--accent);
+  margin-bottom:4px;
+}
+.map-header p{font-size:0.85rem;color:var(--muted);}
+
+/* TABS */
+.tabs{
+  display:flex;
+  gap:0;
+  padding:20px 28px 0;
+  border-bottom:1px solid var(--border);
+}
+.tab{
+  font-family:'Space Mono',monospace;
+  font-size:11px;
+  letter-spacing:1px;
+  text-transform:uppercase;
+  padding:10px 20px;
+  border:none;
+  background:transparent;
+  color:var(--muted);
+  cursor:pointer;
+  border-bottom:2px solid transparent;
+  margin-bottom:-1px;
+  transition:all 0.2s;
+}
+.tab:hover{color:var(--text);}
+.tab.active{color:var(--accent);border-bottom-color:var(--accent);}
+
+.panels{padding:24px 28px 28px;}
+.panel{display:none;}
+.panel.active{display:block;}
+
+/* MAP CANVAS */
+#mapSvg{
+  width:100%;
+  height:360px;
+  border-radius:10px;
+  border:1px solid var(--border);
+  background:#060e1a;
+  display:block;
+  cursor:default;
+}
+
+.legend{
+  display:flex;
+  gap:24px;
+  margin-top:14px;
+  flex-wrap:wrap;
+  font-size:12px;
+  color:var(--muted);
+}
+.leg-item{display:flex;align-items:center;gap:7px;}
+.leg-dot{width:10px;height:10px;border-radius:50%;}
+
+/* METRICS */
+.metrics{
+  display:grid;
+  grid-template-columns:repeat(3,1fr);
+  gap:12px;
+  margin-top:20px;
+}
+.metric{
+  background:var(--surface2);
+  border:1px solid var(--border);
+  border-radius:10px;
+  padding:14px 16px;
+  text-align:center;
+}
+.metric .mlabel{font-size:11px;color:var(--muted);margin-bottom:6px;font-family:'Space Mono',monospace;letter-spacing:1px;}
+.metric .mval{font-size:1.35rem;font-weight:600;color:var(--accent);font-family:'Space Mono',monospace;}
+
+/* MAP HINT */
+.map-hint{font-size:11px;color:var(--muted);margin-top:12px;text-align:center;font-style:italic;}
+
+/* PAIRS LIST */
+.pairs-list{display:flex;flex-direction:column;gap:8px;max-height:300px;overflow-y:auto;}
+.pairs-list::-webkit-scrollbar{width:4px;}
+.pairs-list::-webkit-scrollbar-track{background:var(--bg);}
+.pairs-list::-webkit-scrollbar-thumb{background:var(--border);border-radius:2px;}
+
+.pair-row{
+  background:var(--surface2);
+  border:1px solid var(--border);
+  border-radius:10px;
+  padding:12px 16px;
+  display:flex;
+  align-items:center;
+  justify-content:space-between;
+  font-size:13px;
+  cursor:pointer;
+  transition:border-color 0.15s,background 0.15s;
+  gap:12px;
+}
+.pair-row:hover{border-color:var(--accent);background:#0d1a28;}
+.pair-row.selected{border-color:var(--accent);background:#0a1a24;}
+.pair-names{color:var(--text);flex:1;min-width:0;}
+.pair-dist{
+  font-family:'Space Mono',monospace;
+  font-weight:700;
+  color:var(--accent3);
+  white-space:nowrap;
+  font-size:12px;
+}
+.badge{
+  display:inline-block;
+  font-size:10px;
+  padding:2px 7px;
+  border-radius:3px;
+  font-family:'Space Mono',monospace;
+  letter-spacing:0.5px;
+  margin-right:4px;
+}
+.badge-s{background:rgba(55,138,221,0.15);color:#378ADD;}
+.badge-b{background:rgba(59,109,17,0.2);color:#63b51e;}
+
+/* SQL */
+.sql-block{
+  background:var(--bg);
+  border:1px solid var(--border);
+  border-radius:12px;
+  padding:24px;
+  font-family:'Space Mono',monospace;
+  font-size:13px;
+  line-height:2;
+  overflow-x:auto;
+  margin-bottom:20px;
+}
+.kw{color:#569CD6;}
+.fn{color:var(--accent2);}
+.cm{color:var(--muted);font-style:italic;}
+.num{color:var(--accent3);}
+
+.sql-result-table{
+  background:var(--bg);
+  border:1px solid var(--border);
+  border-radius:10px;
+  overflow:hidden;
+}
+.sql-result-table table{width:100%;border-collapse:collapse;font-size:12px;font-family:'Space Mono',monospace;}
+.sql-result-table th{
+  background:var(--surface2);
+  padding:10px 14px;
+  text-align:left;
+  color:var(--accent);
+  font-size:11px;
+  letter-spacing:1px;
+  border-bottom:1px solid var(--border);
+}
+.sql-result-table td{
+  padding:9px 14px;
+  border-bottom:1px solid var(--border);
+  color:#8ab8c8;
+}
+.sql-result-table tr:last-child td{border-bottom:none;}
+.sql-result-table tr:hover td{background:var(--surface2);}
+
+/* ── CALC SECTION ── */
+.calc-grid{
+  display:grid;
+  grid-template-columns:1fr 1fr;
+  gap:16px;
+  margin-bottom:20px;
+}
+.input-group{display:flex;flex-direction:column;gap:6px;}
+label{font-size:12px;font-family:'Space Mono',monospace;color:var(--muted);letter-spacing:1px;}
+input[type=number]{
+  padding:13px 16px;
+  border-radius:8px;
+  border:1px solid var(--border);
+  background:var(--bg);
+  color:var(--text);
+  font-size:0.95rem;
+  font-family:'DM Sans',sans-serif;
+  transition:border-color 0.2s;
+}
+input[type=number]:focus{outline:none;border-color:var(--accent);}
+
+.calc-btn{
+  width:100%;
+  padding:16px;
+  border:none;
+  border-radius:10px;
+  background:linear-gradient(135deg,#00d4ff22,#00d4ff11);
+  border:1px solid var(--accent);
+  color:var(--accent);
+  font-family:'Space Mono',monospace;
+  font-size:13px;
+  font-weight:700;
+  letter-spacing:2px;
+  cursor:pointer;
+  transition:all 0.2s;
+  text-transform:uppercase;
+}
+.calc-btn:hover{background:rgba(0,212,255,0.12);transform:translateY(-1px);}
+.calc-btn:active{transform:translateY(0);}
+
+.calc-result{
+  display:none;
+  margin-top:20px;
+  background:var(--bg);
+  border:1px solid var(--accent2);
+  border-radius:12px;
+  padding:24px;
+  text-align:center;
+  animation:fadeUp 0.3s ease;
+}
+.calc-result .r-label{font-family:'Space Mono',monospace;font-size:11px;letter-spacing:3px;color:var(--accent2);margin-bottom:12px;}
+.calc-result .r-val{font-family:'Space Mono',monospace;font-size:2.2rem;font-weight:700;color:#fff;}
+.calc-result .r-km{font-size:13px;color:var(--muted);margin-top:6px;font-family:'Space Mono',monospace;}
+
+/* ── EXPLAINED ── */
+.explain-toggle{
+  background:var(--surface2);
+  border:1px solid var(--border);
+  border-radius:10px;
+  padding:14px 20px;
+  cursor:pointer;
+  display:flex;
+  align-items:center;
+  justify-content:space-between;
+  margin-top:20px;
+  transition:border-color 0.2s;
+}
+.explain-toggle:hover{border-color:var(--accent);}
+.explain-toggle span{font-family:'Space Mono',monospace;font-size:12px;color:var(--accent);letter-spacing:1px;}
+.toggle-arrow{transition:transform 0.3s;color:var(--accent);font-size:18px;}
+.toggle-arrow.open{transform:rotate(180deg);}
+
+.explain-body{
+  display:none;
+  background:var(--surface2);
+  border:1px solid var(--border);
+  border-top:none;
+  border-radius:0 0 10px 10px;
+  padding:20px;
+  animation:fadeUp 0.3s ease;
+}
+.explain-body ul{list-style:none;display:flex;flex-direction:column;gap:10px;}
+.explain-body li{
+  padding:10px 14px;
+  background:var(--bg);
+  border-radius:8px;
+  border-left:3px solid var(--accent);
+  font-size:0.9rem;
+  line-height:1.7;
+  color:#8ab8c8;
+}
+.explain-body li strong{color:var(--accent2);}
+
+@keyframes fadeUp{
+  from{opacity:0;transform:translateY(8px);}
+  to{opacity:1;transform:translateY(0);}
+}
+
+/* ── FOOTER ── */
+footer{
+  text-align:center;
+  padding:40px 0 0;
+  font-family:'Space Mono',monospace;
+  font-size:11px;
+  letter-spacing:2px;
+  color:var(--muted);
+  border-top:1px solid var(--border);
+  text-transform:uppercase;
+}
+
+@media(max-width:640px){
+  .calc-grid{grid-template-columns:1fr;}
+  .metrics{grid-template-columns:1fr 1fr;}
+  .hero h1{font-size:2rem;}
+  .tabs{overflow-x:auto;}
+  .tab{white-space:nowrap;}
+}
+</style>
+</head>
+<body>
+
+<div class="wrap">
+
+  <!-- HERO -->
+  <div class="hero">
+    <div class="hero-tag">PostGIS · Relaciones Espaciales</div>
+    <h1><span>ST_DistanceSphere</span></h1>
+    <p class="hero-sub">Función espacial para calcular la distancia mínima entre dos puntos geográficos sobre un modelo esférico de la Tierra.</p>
+  </div>
+
+  <!-- FUNCIÓN -->
+  <div class="section">
+    <div class="section-label">Definición</div>
+    <div class="card">
+      <div class="card-title">Nombre de la Función</div>
+      <div class="fn-box">ST_DistanceSphere( geomA, geomB )</div>
+
+      <div class="card-title">Descripción</div>
+      <p class="desc">
+        La función <strong>ST_DistanceSphere</strong> calcula la distancia mínima entre dos puntos geográficos utilizando un <strong>modelo esférico de la Tierra</strong>. Devuelve el resultado en <strong>metros</strong> y trabaja con coordenadas geográficas (longitud y latitud) usando el sistema <strong>SRID 4326</strong>.
+        <br><br>
+        Es más rápida que <strong>ST_Distance</strong> con geografia, aunque menos precisa que <strong>ST_DistanceSpheroid</strong>. Ideal para análisis donde la velocidad importa más que la precisión milimétrica.
+      </p>
+    </div>
+  </div>
+
+  <!-- CÓMO FUNCIONA -->
+  <div class="section">
+    <div class="section-label">¿Cómo funciona?</div>
+    <div class="card">
+      <div class="card-title">Fórmula de Haversine</div>
+      <p class="desc">Internamente, PostGIS aplica la fórmula de Haversine sobre una esfera de radio <strong>R = 6 371 000 m</strong>:</p>
+      <div class="formula-box">
+        <span class="hl">a</span> = sin²(Δlat/2) + cos(lat₁) · cos(lat₂) · sin²(Δlon/2)<br>
+        <span class="hl">c</span> = 2 · atan2( √a, √(1−a) )<br>
+        <span class="hl">d</span> = R · c <span class="dim">← distancia en metros</span>
+      </div>
+
+      <div class="card-title" style="margin-top:24px;">Se usa frecuentemente en</div>
+      <div class="uses">
+        <div class="use-item"><div class="use-icon">🗺️</div>Sistemas GIS</div>
+        <div class="use-item"><div class="use-icon">📡</div>Procesamiento GNSS</div>
+        <div class="use-item"><div class="use-icon">🧭</div>Navegación</div>
+        <div class="use-item"><div class="use-icon">📐</div>Geodesia</div>
+        <div class="use-item"><div class="use-icon">🏙️</div>Análisis urbano</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- MAPA INTERACTIVO -->
+  <div class="section">
+    <div class="section-label">Ejemplo Interactivo — Bogotá</div>
+
+    <div class="map-section">
+      <div class="map-header">
+        <h2>Distancia entre Colegios y Bibliotecas</h2>
+        <p>Haz clic en dos puntos del mapa para calcular la distancia usando ST_DistanceSphere.</p>
+      </div>
+
+      <div class="tabs">
+        <button class="tab active" onclick="showTab('mapa')">Mapa</button>
+        <button class="tab" onclick="showTab('pares')">Tabla de distancias</button>
+        <button class="tab" onclick="showTab('sql')">Consulta SQL</button>
+      </div>
+
+      <div class="panels">
+
+        <!-- MAPA -->
+        <div id="tab-mapa" class="panel active">
+          <svg id="mapSvg" viewBox="0 0 1000 360" xmlns="http://www.w3.org/2000/svg"></svg>
+          <div class="legend">
+            <div class="leg-item"><div class="leg-dot" style="background:var(--school)"></div> Colegio</div>
+            <div class="leg-item"><div class="leg-dot" style="background:var(--lib-light)"></div> Biblioteca</div>
+            <div class="leg-item"><div style="width:24px;height:2px;background:var(--accent3);border-radius:1px;"></div> Distancia seleccionada</div>
+          </div>
+          <div class="metrics">
+            <div class="metric">
+              <div class="mlabel">Par</div>
+              <div class="mval" id="mPair" style="font-size:0.75rem;line-height:1.4;">—</div>
+            </div>
+            <div class="metric">
+              <div class="mlabel">Metros</div>
+              <div class="mval" id="mMetros">—</div>
+            </div>
+            <div class="metric">
+              <div class="mlabel">Kilómetros</div>
+              <div class="mval" id="mKm">—</div>
+            </div>
+          </div>
+          <p class="map-hint">Selecciona un colegio (azul) y una biblioteca (verde) para ver la distancia calculada.</p>
+        </div>
+
+        <!-- TABLA -->
+        <div id="tab-pares" class="panel">
+          <p style="font-size:13px;color:var(--muted);margin-bottom:14px;">Todos los pares colegio ↔ biblioteca ordenados por distancia ascendente. Clic para resaltar en el mapa.</p>
+          <div class="pairs-list" id="pairsList"></div>
+        </div>
+
+        <!-- SQL -->
+        <div id="tab-sql" class="panel">
+          <p style="font-size:13px;color:var(--muted);margin-bottom:14px;">Consulta que calcula la distancia entre todos los colegios y todas las bibliotecas usando <code style="color:var(--accent2)">ST_DistanceSphere</code> y un <code style="color:var(--accent2)">CROSS JOIN</code>.</p>
+          <div class="sql-block">
+<span class="cm">-- Distancia entre colegios y bibliotecas (Bogotá)</span><br>
+<span class="kw">SELECT</span><br>
+&nbsp;&nbsp;c.nombre &nbsp;&nbsp;<span class="kw">AS</span> colegio,<br>
+&nbsp;&nbsp;b.nombre &nbsp;&nbsp;<span class="kw">AS</span> biblioteca,<br>
+&nbsp;&nbsp;<span class="fn">ROUND</span>(<br>
+&nbsp;&nbsp;&nbsp;&nbsp;<span class="fn">ST_DistanceSphere</span>(<br>
+&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;c.geom,<br>
+&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;b.geom<br>
+&nbsp;&nbsp;&nbsp;&nbsp;)<br>
+&nbsp;&nbsp;) <span class="kw">AS</span> distancia_m,<br>
+&nbsp;&nbsp;<span class="fn">ROUND</span>(<br>
+&nbsp;&nbsp;&nbsp;&nbsp;<span class="fn">ST_DistanceSphere</span>(c.geom, b.geom) / <span class="num">1000</span>, <span class="num">2</span><br>
+&nbsp;&nbsp;) <span class="kw">AS</span> distancia_km<br>
+<span class="kw">FROM</span> colegios c<br>
+<span class="kw">CROSS JOIN</span> bibliotecas b<br>
+<span class="kw">ORDER BY</span> distancia_m <span class="kw">ASC</span>;
+          </div>
+          <p style="font-size:12px;color:var(--muted);margin-bottom:10px;font-family:'Space Mono',monospace;letter-spacing:1px;">— RESULTADO SIMULADO —</p>
+          <div class="sql-result-table" id="sqlTable"></div>
+        </div>
+
+      </div>
+    </div>
+  </div>
+
+  <!-- CALCULADORA -->
+  <div class="section">
+    <div class="section-label">Calculadora Manual</div>
+    <div class="card">
+      <div class="card-title">Calcula tu propia distancia</div>
+      <p class="desc" style="margin-bottom:22px;">Ingresa las coordenadas de dos puntos para obtener la distancia equivalente a la que calcularía <strong>ST_DistanceSphere</strong> en PostgreSQL/PostGIS.</p>
+
+      <div class="calc-grid">
+        <div class="input-group">
+          <label>LAT — Bogotá (origen)</label>
+          <input type="number" id="lat1" value="4.7110" step="any">
+        </div>
+        <div class="input-group">
+          <label>LON — Bogotá (origen)</label>
+          <input type="number" id="lon1" value="-74.0721" step="any">
+        </div>
+        <div class="input-group">
+          <label>LAT — Ciudad Destino</label>
+          <input type="number" id="lat2" value="6.2442" step="any">
+        </div>
+        <div class="input-group">
+          <label>LON — Ciudad Destino</label>
+          <input type="number" id="lon2" value="-75.5812" step="any">
+        </div>
+      </div>
+
+      <button class="calc-btn" onclick="calcular()">▶ Calcular Distancia</button>
+
+      <div class="calc-result" id="calcResult">
+        <div class="r-label">ST_DistanceSphere Result</div>
+        <div class="r-val" id="rMetros">—</div>
+        <div class="r-km" id="rKm">—</div>
+      </div>
+
+      <!-- CÓDIGO INTERACTIVO -->
+      <div class="explain-toggle" onclick="toggleExplain()" style="margin-top:28px;">
+        <span>Ver código SQL correspondiente</span>
+        <div class="toggle-arrow" id="arrow">▼</div>
+      </div>
+      <div class="explain-body" id="explainBody">
+        <div class="sql-block" style="margin-bottom:16px;border-radius:10px;">
+<span class="cm">-- Equivalente en PostGIS</span><br>
+<span class="kw">SELECT</span> <span class="fn">ST_DistanceSphere</span>(<br>
+&nbsp;&nbsp;<span class="fn">ST_MakePoint</span>(<span id="sqlLon1" class="num">-74.0721</span>, <span id="sqlLat1" class="num">4.7110</span>),<br>
+&nbsp;&nbsp;<span class="fn">ST_MakePoint</span>(<span id="sqlLon2" class="num">-75.5812</span>, <span id="sqlLat2" class="num">6.2442</span>)<br>
+);
+        </div>
+        <ul>
+          <li><strong>ST_MakePoint(lon, lat)</strong>: Crea un punto geográfico. Nota: el orden es <em>longitud, latitud</em> (X, Y).</li>
+          <li><strong>ST_DistanceSphere(geomA, geomB)</strong>: Recibe dos geometrías y devuelve la distancia en metros sobre la esfera terrestre.</li>
+          <li>El resultado es idéntico al de la fórmula de Haversine con R = 6 371 000 m.</li>
+        </ul>
+      </div>
+
+    </div>
+  </div>
+
+  <!-- NOTAS TÉCNICAS -->
+  <div class="section">
+    <div class="section-label">Notas Técnicas</div>
+    <div class="card">
+      <div class="card-title">Comparación de funciones de distancia</div>
+      <div class="sql-result-table">
+        <table>
+          <thead>
+            <tr>
+              <th>Función</th>
+              <th>Modelo</th>
+              <th>Precisión</th>
+              <th>Velocidad</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td style="color:var(--accent2)">ST_DistanceSphere</td>
+              <td>Esfera</td>
+              <td>~0.3% error</td>
+              <td style="color:var(--accent2)">Muy rápida</td>
+            </tr>
+            <tr>
+              <td style="color:var(--accent2)">ST_DistanceSpheroid</td>
+              <td>Elipsoide WGS-84</td>
+              <td>Muy alta</td>
+              <td>Más lenta</td>
+            </tr>
+            <tr>
+              <td style="color:var(--accent2)">ST_Distance (geografia)</td>
+              <td>Elipsoide</td>
+              <td>Alta</td>
+              <td>Media</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+
+  <footer>
+    Página interactiva — Explicación académica de PostGIS · ST_DistanceSphere
+  </footer>
+
+</div>
+
+<script>
+/* ────── DATOS ────── */
+const schools = [
+  {id:'c1', name:'Simón Bolívar',    lat:4.6482, lon:-74.0840, px:290, py:225},
+  {id:'c2', name:'Nuevo Chile',      lat:4.6630, lon:-74.1100, px:155, py:195},
+  {id:'c3', name:'La Merced',        lat:4.7120, lon:-74.0720, px:345, py:120},
+  {id:'c4', name:'Ciudad Bolívar',   lat:4.5880, lon:-74.1390, px:70,  py:278},
+];
+const libs = [
+  {id:'b1', name:'Bib. El Tintal',    lat:4.6550, lon:-74.1320, px:175, py:210},
+  {id:'b2', name:'Bib. Virgilio Barco',lat:4.6604,lon:-74.0935, px:310, py:200},
+  {id:'b3', name:'Bib. El Tunal',     lat:4.5766, lon:-74.1232, px:220, py:300},
+  {id:'b4', name:'Bib. Suba',         lat:4.7415, lon:-74.0842, px:340, py:75},
+];
+
+function haverDist(lat1,lon1,lat2,lon2){
+  const R=6371000, toR=Math.PI/180;
+  const dLat=(lat2-lat1)*toR, dLon=(lon2-lon1)*toR;
+  const a=Math.sin(dLat/2)**2+Math.cos(lat1*toR)*Math.cos(lat2*toR)*Math.sin(dLon/2)**2;
+  return R*2*Math.atan2(Math.sqrt(a),Math.sqrt(1-a));
+}
+
+const pairs=[];
+schools.forEach(s=>libs.forEach(b=>pairs.push({s,b,dist:haverDist(s.lat,s.lon,b.lat,b.lon)})));
+pairs.sort((a,b)=>a.dist-b.dist);
+
+/* ────── MAPA ────── */
+let selectedPair=null, pendingId=null;
+
+function mapX(px){return 60+px*1.7;}
+function mapY(py){return 20+py*1.05;}
+
+function buildMap(){
+  const svg=document.getElementById('mapSvg');
+  const W=1000,H=360;
+  let h='';
+
+  // BG base
+  h+=`<rect width="${W}" height="${H}" fill="#060e1a"/>`;
+  // Grid
+  for(let i=0;i<10;i++) h+=`<line x1="${i*120}" y1="0" x2="${i*120}" y2="${H}" stroke="#0d2035" stroke-width="0.5"/>`;
+  for(let i=0;i<5;i++)  h+=`<line x1="0" y1="${i*90}"  x2="${W}"  y2="${i*90}"  stroke="#0d2035" stroke-width="0.5"/>`;
+  // Zona urbana
+  h+=`<rect x="50" y="30" width="720" height="300" rx="12" fill="#0b1a28" opacity="0.7"/>`;
+  h+=`<text x="500" y="330" font-size="12" fill="#1a3a52" text-anchor="middle" font-family="'Space Mono',monospace" letter-spacing="3">BOGOTÁ D.C.</text>`;
+
+  // Líneas
+  h+=`<g id="lineLayer"></g>`;
+
+  // Bibliotecas
+  libs.forEach(b=>{
+    const x=mapX(b.px),y=mapY(b.py);
+    h+=`<circle cx="${x}" cy="${y}" r="18" fill="#63b51e" opacity="0.08"/>`;
+    h+=`<circle cx="${x}" cy="${y}" r="9" fill="#3B6D11" stroke="#63b51e" stroke-width="1.5" data-id="${b.id}" class="pt" style="cursor:pointer"/>`;
+    h+=`<text x="${x+14}" y="${y+4}" font-size="11" fill="#63b51e" font-family="'DM Sans',sans-serif">${b.name}</text>`;
+  });
+
+  // Colegios
+  schools.forEach(s=>{
+    const x=mapX(s.px),y=mapY(s.py);
+    h+=`<circle cx="${x}" cy="${y}" r="18" fill="#378ADD" opacity="0.08"/>`;
+    h+=`<circle cx="${x}" cy="${y}" r="9" fill="#185FA5" stroke="#378ADD" stroke-width="1.5" data-id="${s.id}" class="pt" style="cursor:pointer"/>`;
+    h+=`<text x="${x+14}" y="${y+4}" font-size="11" fill="#378ADD" font-family="'DM Sans',sans-serif">${s.name}</text>`;
+  });
+
+  svg.innerHTML=h;
+
+  svg.querySelectorAll('.pt').forEach(el=>{
+    el.addEventListener('click',function(){
+      handleClick(this.getAttribute('data-id'));
+    });
+  });
+
+  selectPair(pairs[0]);
+}
+
+function handleClick(id){
+  if(!pendingId){
+    pendingId=id;
+    highlightPending(id);
+  } else {
+    const a=pendingId; pendingId=null;
+    const sNode=schools.find(x=>x.id===a)||schools.find(x=>x.id===id);
+    const bNode=libs.find(x=>x.id===a)||libs.find(x=>x.id===id);
+    clearPending();
+    if(sNode&&bNode){
+      selectPair({s:sNode,b:bNode,dist:haverDist(sNode.lat,sNode.lon,bNode.lat,bNode.lon)});
+    } else {
+      pendingId=id;
+      highlightPending(id);
+    }
+  }
+}
+
+function highlightPending(id){
+  const svg=document.getElementById('mapSvg');
+  const pt=svg.querySelector(`[data-id="${id}"]`);
+  if(pt) pt.setAttribute('stroke-width','3');
+}
+function clearPending(){
+  document.querySelectorAll('.pt').forEach(el=>el.setAttribute('stroke-width','1.5'));
+}
+
+function selectPair(p){
+  selectedPair=p;
+  drawLine();
+  updateMetrics();
+  syncPairsList();
+}
+
+function drawLine(){
+  const svg=document.getElementById('mapSvg');
+  let layer=svg.getElementById('lineLayer');
+  if(!layer){
+    layer=document.createElementNS('http://www.w3.org/2000/svg','g');
+    layer.id='lineLayer';
+    svg.insertBefore(layer,svg.firstChild.nextSibling);
+  }
+  layer.innerHTML='';
+  if(!selectedPair) return;
+  const s=selectedPair.s,b=selectedPair.b;
+  const x1=mapX(s.px),y1=mapY(s.py),x2=mapX(b.px),y2=mapY(b.py);
+  const mx=(x1+x2)/2,my=(y1+y2)/2;
+  layer.innerHTML=`
+    <line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="#ff6b35" stroke-width="2" stroke-dasharray="7 4"/>
+    <circle cx="${mx}" cy="${my}" r="24" fill="#0a0f18" stroke="#ff6b35" stroke-width="1"/>
+    <text x="${mx}" y="${my-4}" font-size="10" fill="#ff6b35" text-anchor="middle" font-family="'Space Mono',monospace">${(selectedPair.dist/1000).toFixed(2)}</text>
+    <text x="${mx}" y="${my+9}" font-size="9" fill="#ff6b35" text-anchor="middle" font-family="'Space Mono',monospace">km</text>
+  `;
+}
+
+function updateMetrics(){
+  if(!selectedPair) return;
+  document.getElementById('mPair').textContent=selectedPair.s.name+' ↔ '+selectedPair.b.name;
+  document.getElementById('mMetros').textContent=Math.round(selectedPair.dist).toLocaleString('es-CO');
+  document.getElementById('mKm').textContent=(selectedPair.dist/1000).toFixed(2);
+}
+
+function syncPairsList(){
+  document.querySelectorAll('.pair-row').forEach((el,i)=>{
+    el.classList.toggle('selected',
+      pairs[i].s.id===selectedPair.s.id && pairs[i].b.id===selectedPair.b.id
+    );
+  });
+}
+
+/* ────── PARES LIST ────── */
+function buildPairsList(){
+  document.getElementById('pairsList').innerHTML=pairs.map((p,i)=>`
+    <div class="pair-row" id="pr-${i}" onclick="selectFromList(${i})">
+      <span class="pair-names">
+        <span class="badge badge-s">colegio</span>${p.s.name}
+        &nbsp;↔&nbsp;
+        <span class="badge badge-b">bib</span>${p.b.name.replace('Bib. ','')}
+      </span>
+      <span class="pair-dist">${Math.round(p.dist).toLocaleString('es-CO')} m</span>
+    </div>
+  `).join('');
+}
+
+function selectFromList(i){
+  selectPair(pairs[i]);
+  showTab('mapa');
+}
+
+/* ────── SQL TABLE ────── */
+function buildSQLTable(){
+  const rows=pairs.slice(0,8).map(p=>`
+    <tr>
+      <td>${p.s.name}</td>
+      <td>${p.b.name.replace('Bib. ','')}</td>
+      <td>${Math.round(p.dist).toLocaleString('es-CO')}</td>
+      <td>${(p.dist/1000).toFixed(2)}</td>
+    </tr>`).join('');
+  document.getElementById('sqlTable').innerHTML=`
+    <table>
+      <thead><tr><th>colegio</th><th>biblioteca</th><th>distancia_m</th><th>distancia_km</th></tr></thead>
+      <tbody>${rows}</tbody>
+    </table>`;
+}
+
+/* ────── TABS ────── */
+function showTab(name){
+  const names=['mapa','pares','sql'];
+  document.querySelectorAll('.tab').forEach((t,i)=>t.classList.toggle('active',names[i]===name));
+  document.querySelectorAll('.panel').forEach(p=>p.classList.remove('active'));
+  document.getElementById('tab-'+name).classList.add('active');
+}
+
+/* ────── CALCULADORA ────── */
+function calcular(){
+  const lat1=parseFloat(document.getElementById('lat1').value);
+  const lon1=parseFloat(document.getElementById('lon1').value);
+  const lat2=parseFloat(document.getElementById('lat2').value);
+  const lon2=parseFloat(document.getElementById('lon2').value);
+  const d=haverDist(lat1,lon1,lat2,lon2);
+  document.getElementById('rMetros').textContent=Math.round(d).toLocaleString('es-CO')+' m';
+  document.getElementById('rKm').textContent=(d/1000).toFixed(3)+' km';
+  document.getElementById('calcResult').style.display='block';
+  document.getElementById('sqlLat1').textContent=lat1;
+  document.getElementById('sqlLon1').textContent=lon1;
+  document.getElementById('sqlLat2').textContent=lat2;
+  document.getElementById('sqlLon2').textContent=lon2;
+}
+
+/* ────── TOGGLE EXPLAIN ────── */
+function toggleExplain(){
+  const body=document.getElementById('explainBody');
+  const arrow=document.getElementById('arrow');
+  const open=body.style.display==='block';
+  body.style.display=open?'none':'block';
+  arrow.classList.toggle('open',!open);
+}
+
+/* ────── INIT ────── */
+buildMap();
+buildPairsList();
+buildSQLTable();
+selectPair(pairs[0]);
+</script>
+</body>
+</html>
